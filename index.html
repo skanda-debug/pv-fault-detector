@@ -72,7 +72,7 @@ footer{padding:28px 0 48px;font-size:13px;color:var(--mut)}[hidden]{display:none
 <div class="row"><button class="btn" id="sm" disabled>Use the sample data</button><span id="pb" class="badge" hidden></span></div>
 <div id="st" role="status"></div>
 <details><summary>What should my CSV contain?</summary><table><tr><td class="num">vdc1, vdc2</td><td>DC voltage, strings 1 and 2</td></tr><tr><td class="num">idc1, idc2</td><td>DC current, strings 1 and 2</td></tr><tr><td class="num">irr</td><td>Irradiance</td></tr><tr><td class="num">pvt</td><td>Module temperature</td></tr><tr><td class="num">label</td><td>Optional, 0 to 4. Adds an agreement score.</td></tr></table>
-<p class="mut" style="margin:8px 0 0">At least 65 rows, in time order. <a href="data/sample.csv" download>Download an example file</a>.</p></details></div>
+<p class="mut" style="margin:8px 0 0">At least 65 rows, in time order. <a id="dls" href="data/sample.csv" download>Download an example file</a>.</p></details></div>
 <div class="hud" id="hud"><div class="hh"><span class="hs" id="hs">Waiting for data</span><span class="num" id="hc"></span></div>
 <svg id="pv" data-s="idle" data-p="0" viewBox="0 0 360 246" role="img" aria-label="Animated solar panel showing the detected condition"><defs><linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><rect class="frame" x="1" y="1" width="358" height="244" rx="8"/><g id="cells"></g><path class="flow" id="fl"/><g class="crack"><path d="M60 20l10 14-8 10 12 16M200 60l-9 12 11 9M290 130l10 12-9 10 8 14M110 178l12 8-6 12"/></g>
 <g class="sparks"><path d="M150 96l9 12-7 5 11 14"/><path d="M168 92l-7 12 8 5-9 14"/><path d="M182 104l8 10-6 4 9 12"/></g><path class="brk" d="M233 6l-5 40 9 30-9 40 9 40-6 44"/><polygon class="shade" points="40,0 150,0 110,246 0,246"/><rect class="glint" x="0" y="0" width="90" height="246"/><rect class="scan" x="0" y="2" width="3" height="242"/></svg>
@@ -93,6 +93,7 @@ const SIG=['vdc1','vdc2','idc1','idc2','irr','pvt','pdc1','pdc2','pdc_total','vd
 const COL=['#1F9D7A','#D64545','#E07B00','#6B5BD2','#3E7CB1','#8A5A44','#888','#333'];
 const DESC=['Both strings deliver matching power for the sunlight they receive.','Voltage collapses while current stays high, so output power drops sharply.','Output power is lower than expected for the same sunlight and temperature.','Current falls toward zero while voltage stays high, as if a string were unplugged.','Part of the array is shaded, so the two strings stop delivering matching power.'];
 const $=s=>document.querySelector(s);let META,MODEL,FI,LAST,cur=0,timer=null,spd=1;
+let BASE='data/';const U=async f=>{for(const b of['data/','']){try{const r=await fetch(b+f);if(r.ok){BASE=b;const a=document.getElementById('dls');if(a)a.href=b+f.replace(/^.*$/,'sample.csv');return r}}catch(e){}}throw 0};
 const nm=k=>META.labels[k]||('Class '+k),pc=v=>(v*100).toFixed(1)+'%',still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const say=(t,err)=>{const s=$('#st');s.textContent=t;s.className=err?'err':''};
 (function(){let c='',f='M12 29';for(let r=0;r<6;r++){for(let k=0;k<12;k++){const x=12+k*28,y=12+r*37,hot=(r==2||r==3)&&k>=4&&k<=6;
@@ -100,7 +101,7 @@ const say=(t,err)=>{const s=$('#st');s.textContent=t;s.className=err?'err':''};
  const y=12+r*37+17;f+=(r?'V'+y:'')+(r%2?'H12':'H348')}
  $('#cells').innerHTML=c;$('#fl').setAttribute('d','M12 29'+f.slice(5))})();
 async function load(){try{
- const[m,mo]=await Promise.all(['meta','model'].map(n=>fetch('data/'+n+'.json').then(r=>{if(!r.ok)throw 0;return r.json()})));
+ const[m,mo]=await Promise.all(['meta','model'].map(n=>U(n+'.json').then(r=>{if(!r.ok)throw 0;return r.json()})));
  META=m;MODEL=mo;MODEL.T.forEach(t=>{t.c=Float32Array.from(t.c)});FI=Object.fromEntries(META.feature_columns.map((n,i)=>[n,i]));
  $('#prs').innerHTML=Object.keys(META.labels).map(k=>'<div class="pr"><span>'+nm(k)+'</span><div class="t"><i id="pt'+k+'" style="background:'+COL[k]+'"></i></div><span class="num" id="pn'+k+'">0%</span></div>').join('');
  renderModel();$('#sm').disabled=false;selfTest();sample(true)}catch(e){say('Model files not found in /data. Run export_model.py at the end of your Colab notebook and copy its output into the data folder.',1)}}
@@ -157,7 +158,7 @@ $('#cv').addEventListener('mousemove',ev=>{if(!LAST)return;const i=idx(ev),w=LAS
 $('#cv').addEventListener('click',ev=>{if(!LAST)return;stop();setWin(idx(ev));scrollTo({top:0,behavior:'smooth'})});
 addEventListener('resize',draw);
 function run(txt){try{say('Working…');show(analyze(parse(txt)))}catch(e){say(e.message,1)}}
-async function sample(quiet){try{run(await fetch('data/sample.csv').then(r=>r.text()))}catch(e){say('Sample file missing.',1)}}
+async function sample(quiet){try{run(await U('sample.csv').then(r=>r.text()))}catch(e){say('Sample file missing.',1)}}
 $('#sm').onclick=()=>sample();
 $('#f').onchange=e=>{const f=e.target.files[0];if(!f)return;if(!MODEL){say('Model is not loaded yet.',1);return}f.text().then(run)};
 const dz=$('#dz');['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('on')}));
@@ -167,7 +168,7 @@ $('#dl').onclick=()=>{if(!LAST)return;const hd='window,start_sample,end_sample,p
  const rows=LAST.out.map((w,i)=>[i+1,w.e-LAST.W+1,w.e,nm(w.pred),w.conf.toFixed(6),...w.p.map(v=>v.toFixed(6))].join(','));
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([hd+'\n'+rows.join('\n')],{type:'text/csv'}));a.download='solar_ai_inspection.csv';a.click()};
 async function selfTest(){const b=$('#pb');try{
- const[csv,t]=await Promise.all([fetch('data/sample.csv').then(r=>r.text()),fetch('data/selftest.json').then(r=>r.json())]);
+ const[csv,t]=await Promise.all([U('sample.csv').then(r=>r.text()),U('selftest.json').then(r=>r.json())]);
  const r=analyze(parse(csv)).out;let ok=0,md=0;r.forEach((w,i)=>{if(t.pred[i]===w.pred)ok++;w.p.forEach((v,k)=>md=Math.max(md,Math.abs(v-t.proba[i][k])))});
  const good=ok===t.pred.length&&r.length===t.pred.length;b.hidden=false;b.className='badge '+(good?'ok':'bad');
  b.textContent=good?'Matches the notebook model on '+ok+' test windows':'Mismatch: '+ok+'/'+t.pred.length+' windows agree with the notebook (max gap '+md.toExponential(1)+')'}catch(e){b.hidden=true}}
