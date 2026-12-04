@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Solar AI – PV defect classification</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0F1E33;--mut:#5B6B80;--bg:#F3F6FA;--card:#fff;--line:#D6DEE8;--sun:#F5B700}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 Manrope,system-ui,sans-serif}
+.w{max-width:1120px;margin:0 auto;padding:0 20px}
+header{background:var(--ink);color:#fff}header .w{display:flex;justify-content:space-between;align-items:center;height:60px}
+.logo{font-weight:800;font-size:18px}.logo i{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--sun);margin-right:9px;box-shadow:0 0 12px var(--sun)}
+nav a{color:#C9D4E3;text-decoration:none;margin-left:22px;font-size:14px}nav a:hover,nav a:focus-visible{color:#fff}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.08;font-weight:800;margin:0 0 14px;letter-spacing:-.02em}
+h2{font-size:24px;margin:0 0 14px;font-weight:800}p{margin:0 0 14px}.mut{color:var(--mut)}
+.hero{display:grid;grid-template-columns:1fr 1.05fr;gap:36px;padding:44px 0 28px;align-items:start}
+.hero>*{min-width:0}@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.steps{list-style:none;padding:0;margin:0 0 18px;counter-reset:s}.steps li{counter-increment:s;display:flex;gap:10px;align-items:center;margin:7px 0}
+.steps li:before{content:counter(s);flex:none;width:26px;height:26px;border-radius:50%;background:var(--sun);display:grid;place-items:center;font-weight:800;font-size:13px}
+.drop{display:flex;gap:14px;align-items:center;justify-content:center;border:2px dashed #9FB0C6;border-radius:12px;padding:26px 18px;background:#fff;cursor:pointer;text-align:center}
+.drop.on,.drop:focus-within,.drop:hover{border-color:var(--ink);background:#FFF9E0}.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop svg{width:34px;height:34px;flex:none}
+.btn{font:inherit;font-weight:600;border:0;border-radius:8px;padding:10px 18px;cursor:pointer;background:var(--sun);color:var(--ink)}
+.btn.o{background:transparent;border:1.5px solid var(--ink)}.btn:disabled{opacity:.45;cursor:not-allowed}.btn:focus-visible,input[type=range]:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:14px}
+details{margin-top:16px;font-size:14px}summary{cursor:pointer;font-weight:600}details table{margin-top:8px}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}th{font-weight:600;color:var(--mut)}
+.num{font-family:'JetBrains Mono',monospace;font-size:13px}.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;overflow-x:auto}
+#st{margin-top:12px;font-size:14px;min-height:20px}#st.err{color:#B3261E;font-weight:600}
+.badge{display:inline-block;font-size:13px;padding:4px 10px;border-radius:99px;background:#E4EEF9}.badge.ok{background:#DDF3EA;color:#0E6B4C}.badge.bad{background:#FBE3E1;color:#8C1D18}
+/* live inspection card */
+.hud{--cc:#1F9D7A;background:var(--ink);color:#fff;border-radius:16px;padding:18px;transition:box-shadow .3s}
+.hud.f{box-shadow:0 0 0 2px var(--cc),0 0 34px -4px var(--cc)}
+.hh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.hs{font-weight:800;font-size:20px;display:flex;align-items:center;gap:10px}.hs:before{content:"";width:12px;height:12px;border-radius:50%;background:var(--cc);flex:none}
+.hud.f .hs:before{animation:pulse 1s ease-out infinite}@keyframes pulse{0%{box-shadow:0 0 0 0 var(--cc)}100%{box-shadow:0 0 0 12px transparent}}
+#hc{color:#9FB0C6}.hd{min-height:48px;color:#C9D4E3;font-size:14px;margin:12px 0}
+#pv{width:100%;height:auto;display:block;border-radius:8px}
+#pv .frame{fill:#0A1626;stroke:#34537D;stroke-width:2}#pv .cell{fill:#17406B;transition:fill .5s}#pv .bb{stroke:#2D5C95;stroke-width:1;fill:none}
+#pv .flow{fill:none;stroke:#F5B700;stroke-width:2.2;stroke-linecap:round;stroke-dasharray:3 9;opacity:.6;animation:flow .9s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-12}}
+#pv .glint,#pv .scan,#pv .shade,#pv .sparks,#pv .crack,#pv .brk{opacity:0}
+#pv .glint{fill:url(#gl)}#pv .scan{fill:var(--cc);filter:drop-shadow(0 0 5px var(--cc))}#pv .shade{fill:rgba(6,12,22,.66)}
+#pv .sparks path{fill:none;stroke:#FFE066;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}#pv .crack{fill:none;stroke:#E2C27D;stroke-width:1.4}
+#pv .brk{fill:none;stroke:#B9A8FF;stroke-width:2.5;stroke-dasharray:6 5}
+#pv[data-s=idle] .glint,#pv[data-s="0"] .glint{opacity:1;animation:glint 4.5s linear infinite}@keyframes glint{from{transform:translateX(-100px)}to{transform:translateX(430px)}}
+#pv[data-p="1"] .scan{opacity:.85;animation:scan 1.8s linear infinite}@keyframes scan{from{transform:translateX(0)}to{transform:translateX(357px)}}
+#pv[data-s="1"] .hot{animation:hot .45s ease-in-out infinite alternate}@keyframes hot{from{fill:#8E1B1B}to{fill:#FF6B5E}}
+#pv[data-s="1"] .sparks{opacity:1}#pv[data-s="1"] .sparks path{animation:zap .6s steps(2) infinite}#pv .sparks path:nth-child(2){animation-delay:.2s!important}#pv .sparks path:nth-child(3){animation-delay:.4s!important}
+@keyframes zap{0%{opacity:0}50%{opacity:1}}#pv[data-s="1"] .flow{animation-duration:.35s;stroke:#FF8A80}
+#pv[data-s="2"] .cell{animation:fade 2s ease-in-out infinite alternate;animation-delay:calc(var(--i)*35ms)}@keyframes fade{from{fill:#17406B}to{fill:#7C6A2B}}#pv[data-s="2"] .crack{opacity:.9}
+#pv[data-s="3"] .open{fill:#070C15}#pv[data-s="3"] .brk{opacity:1}#pv[data-s="3"] .flow{animation-play-state:paused;opacity:.18}
+#pv[data-s="4"] .shade{opacity:1;animation:shade 3.4s ease-in-out infinite alternate}@keyframes shade{from{transform:translateX(-70px)}to{transform:translateX(260px)}}
+.pr{display:grid;grid-template-columns:108px 1fr 48px;gap:8px;align-items:center;font-size:13px;margin:4px 0}.pr .t{height:8px;background:#22344F;border-radius:4px;overflow:hidden}.pr .t i{display:block;height:100%;width:0;transition:width .35s}
+.ctl{display:flex;gap:10px;align-items:center;margin-top:14px}.ctl .btn{padding:8px 14px}.hud .btn.o{color:#fff;border-color:#6F84A3}
+input[type=range]{flex:1;accent-color:var(--sun);min-width:0}#hw{color:#9FB0C6;white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:18px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}.card b{display:block;font-size:26px;line-height:1.2}.card span{font-size:13px;color:var(--mut)}
+.tl{position:relative;margin-top:10px}canvas{width:100%;height:64px;display:block;border-radius:6px;background:#E9EEF5;cursor:pointer}#ph{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--ink);border-radius:2px;pointer-events:none;box-shadow:0 0 0 1px #fff}#tip{font-size:14px;min-height:22px;margin-top:8px}
+.bar{display:grid;grid-template-columns:130px 1fr 110px;gap:10px;align-items:center;margin:6px 0;font-size:14px}.bar div.t{height:14px;background:#E9EEF5;border-radius:4px;overflow:hidden}.bar div.t i{display:block;height:100%}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+section{padding:24px 0}.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:860px){.two{grid-template-columns:1fr}}
+footer{padding:28px 0 48px;font-size:13px;color:var(--mut)}[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){#pv *,.hs:before{animation:none!important}}
+</style></head><body>
+<header><div class="w"><div class="logo"><i></i>Solar AI</div><nav><a href="#detect">Detect</a><a href="#res">Results</a><a href="#model">Model</a></nav></div></header>
+<main class="w">
+<div class="hero" id="detect"><div>
+<h1>Classify PV faults from electrical readings</h1>
+<p class="mut">The model reads voltage, current, irradiance and temperature, and flags short circuits, degradation, open circuits and shading. Your file stays in your browser.</p>
+<ol class="steps"><li>Choose a CSV file, or start with the sample.</li><li>Watch the panel scan the readings window by window.</li><li>Check the results below and download the report.</li></ol>
+<label class="drop" id="dz"><input type="file" id="f" accept=".csv,text/csv"><svg viewBox="0 0 24 24" fill="none" stroke="#0F1E33" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg><span><b>Choose a CSV file</b> <span class="mut">or drop it here</span></span></label>
+<div class="row"><button class="btn" id="sm" disabled>Use the sample data</button><span id="pb" class="badge" hidden></span></div>
+<div id="st" role="status"></div>
+<details><summary>What should my CSV contain?</summary><table><tr><td class="num">vdc1, vdc2</td><td>DC voltage, strings 1 and 2</td></tr><tr><td class="num">idc1, idc2</td><td>DC current, strings 1 and 2</td></tr><tr><td class="num">irr</td><td>Irradiance</td></tr><tr><td class="num">pvt</td><td>Module temperature</td></tr><tr><td class="num">label</td><td>Optional, 0 to 4. Adds an agreement score.</td></tr></table>
+<p class="mut" style="margin:8px 0 0">At least 65 rows, in time order. <a href="data/sample.csv" download>Download an example file</a>.</p></details></div>
+<div class="hud" id="hud"><div class="hh"><span class="hs" id="hs">Waiting for data</span><span class="num" id="hc"></span></div>
+<svg id="pv" data-s="idle" data-p="0" viewBox="0 0 360 246" role="img" aria-label="Animated solar panel showing the detected condition"><defs><linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><rect class="frame" x="1" y="1" width="358" height="244" rx="8"/><g id="cells"></g><path class="flow" id="fl"/><g class="crack"><path d="M60 20l10 14-8 10 12 16M200 60l-9 12 11 9M290 130l10 12-9 10 8 14M110 178l12 8-6 12"/></g>
+<g class="sparks"><path d="M150 96l9 12-7 5 11 14"/><path d="M168 92l-7 12 8 5-9 14"/><path d="M182 104l8 10-6 4 9 12"/></g><path class="brk" d="M233 6l-5 40 9 30-9 40 9 40-6 44"/><polygon class="shade" points="40,0 150,0 110,246 0,246"/><rect class="glint" x="0" y="0" width="90" height="246"/><rect class="scan" x="0" y="2" width="3" height="242"/></svg>
+<div class="hd" id="hd">Load a CSV or use the sample to start the inspection.</div><div id="prs"></div>
+<div class="ctl"><button class="btn" id="pp" disabled>Play</button><button class="btn o" id="sp" title="Playback speed">1×</button><input type="range" id="sc" min="0" max="0" value="0" aria-label="Choose a window" disabled><span class="num" id="hw"></span></div></div></div>
+<section id="res" hidden><h2>Results</h2><div class="cards" id="cards"></div>
+<div class="box"><b>Timeline</b> <span class="mut">one column per window, select a column to inspect it</span><div class="tl"><canvas id="cv"></canvas><i id="ph"></i></div><div id="tip" class="mut">Hover the timeline to read a window.</div></div>
+<div class="two" style="margin-top:18px"><div class="box"><b>Class distribution</b><div id="dist" style="margin-top:8px"></div></div>
+<div class="box"><div class="row" style="margin:0 0 8px;justify-content:space-between"><b>Windows</b><button class="btn o" id="dl">Download CSV</button></div><div style="max-height:320px;overflow:auto"><table id="tb"></table></div></div></div></section>
+<section id="model" hidden><h2>Model</h2><div class="cards" id="mc"></div>
+<div class="two"><div class="box"><b>Algorithm comparison</b><table id="cmp" style="margin-top:8px"></table></div><div class="box"><b>Most influential features</b><div id="fi" style="margin-top:8px"></div></div></div>
+<div class="box" style="margin-top:18px"><b>Confusion matrix</b> <span class="mut">held-out windows, rows are actual, columns predicted</span><table id="cm" style="margin-top:8px"></table></div>
+<p class="mut" style="margin-top:14px;font-size:14px">These scores come from a random 20% split of overlapping windows, so neighbouring windows can appear in both training and test data. Treat them as an upper bound, and validate on a separate dataset before relying on them in production.</p></section>
+</main>
+<footer><div class="w">Trained on the public pv_fault_dataset. Classes: Normal, ShortCircuit, Degradation, OpenCircuit, Shadowing. The panel animation illustrates the predicted class; it is not a physical simulation.</div></footer>
+<script>
+const SIG=['vdc1','vdc2','idc1','idc2','irr','pvt','pdc1','pdc2','pdc_total','vdc_diff','idc_diff','pdc_diff'],REQ=SIG.slice(0,6);
+const COL=['#1F9D7A','#D64545','#E07B00','#6B5BD2','#3E7CB1','#8A5A44','#888','#333'];
+const DESC=['Both strings deliver matching power for the sunlight they receive.','Voltage collapses while current stays high, so output power drops sharply.','Output power is lower than expected for the same sunlight and temperature.','Current falls toward zero while voltage stays high, as if a string were unplugged.','Part of the array is shaded, so the two strings stop delivering matching power.'];
+const $=s=>document.querySelector(s);let META,MODEL,FI,LAST,cur=0,timer=null,spd=1;
+const nm=k=>META.labels[k]||('Class '+k),pc=v=>(v*100).toFixed(1)+'%',still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const say=(t,err)=>{const s=$('#st');s.textContent=t;s.className=err?'err':''};
+(function(){let c='',f='M12 29';for(let r=0;r<6;r++){for(let k=0;k<12;k++){const x=12+k*28,y=12+r*37,hot=(r==2||r==3)&&k>=4&&k<=6;
+ c+='<g><rect class="cell'+(hot?' hot':'')+(k>=8?' open':'')+'" x="'+x+'" y="'+y+'" width="25" height="34" rx="3" style="--i:'+(r*12+k)+'"/><path class="bb" d="M'+(x+8.5)+' '+(y+2)+'v30M'+(x+16.5)+' '+(y+2)+'v30"/></g>'}
+ const y=12+r*37+17;f+=(r?'V'+y:'')+(r%2?'H12':'H348')}
+ $('#cells').innerHTML=c;$('#fl').setAttribute('d','M12 29'+f.slice(5))})();
+async function load(){try{
+ const[m,mo]=await Promise.all(['meta','model'].map(n=>fetch('data/'+n+'.json').then(r=>{if(!r.ok)throw 0;return r.json()})));
+ META=m;MODEL=mo;MODEL.T.forEach(t=>{t.c=Float32Array.from(t.c)});FI=Object.fromEntries(META.feature_columns.map((n,i)=>[n,i]));
+ $('#prs').innerHTML=Object.keys(META.labels).map(k=>'<div class="pr"><span>'+nm(k)+'</span><div class="t"><i id="pt'+k+'" style="background:'+COL[k]+'"></i></div><span class="num" id="pn'+k+'">0%</span></div>').join('');
+ renderModel();$('#sm').disabled=false;selfTest();sample(true)}catch(e){say('Model files not found in /data. Run export_model.py at the end of your Colab notebook and copy its output into the data folder.',1)}}
+function proba(x){const m=Float64Array.from(MODEL.b||new Array(MODEL.n).fill(0));
+ for(let i=0;i<MODEL.T.length;i++){const t=MODEL.T[i];let k=0;
+  while(t.l[k]>=0){const v=x[t.f[k]];k=v!==v?(t.d[k]?t.l[k]:t.r[k]):(v<t.c[k]?t.l[k]:t.r[k])}
+  m[MODEL.t[i]]+=t.c[k]}
+ const mx=Math.max(...m);let s=0;const p=Array.from(m,v=>{v=Math.exp(v-mx);s+=v;return v});return p.map(v=>v/s)}
+const num=s=>s==null||s.trim()===''?NaN:+s;
+function parse(txt){const L=txt.trim().split(/\r?\n/),h=L[0].split(',').map(s=>s.trim().replace(/^"|"$/g,'').toLowerCase());
+ const ix=REQ.map(c=>h.indexOf(c)),ms=REQ.filter((c,i)=>ix[i]<0);
+ if(ms.length)throw new Error('Missing columns: '+ms.join(', ')+'. Found: '+h.join(', '));
+ const li=h.indexOf('label'),rows=[],lab=[];
+ for(let i=1;i<L.length;i++){const p=L[i].split(','),v=ix.map(j=>num(p[j]));if(v.every(Number.isFinite)){rows.push(v);if(li>=0)lab.push(num(p[li]))}}
+ return{rows,lab:li>=0?lab:null}}
+function analyze({rows,lab}){const n=rows.length,W=META.window||64,ST=META.step||32;
+ if(n<W+1)throw new Error('Need at least '+(W+1)+' valid rows; found '+n+'.');
+ const S=SIG.map(()=>new Float64Array(n));
+ rows.forEach((r,i)=>{const[a,b,c,d,e,f]=r;[a,b,c,d,e,f].forEach((v,k)=>S[k][i]=v);S[6][i]=a*c;S[7][i]=b*d;S[8][i]=a*c+b*d;S[9][i]=a-b;S[10][i]=c-d;S[11][i]=a*c-b*d});
+ const out=[],t0=performance.now();
+ for(let e=Math.ceil((W-1)/ST)*ST;e<n;e+=ST){const x=new Float32Array(META.feature_columns.length);
+  SIG.forEach((s,k)=>{const a=S[k];let sum=0,mn=Infinity,mx=-Infinity;
+   for(let i=e-W+1;i<=e;i++){const v=a[i];sum+=v;if(v<mn)mn=v;if(v>mx)mx=v}
+   const mean=sum/W;let q=0;for(let i=e-W+1;i<=e;i++){const d=a[i]-mean;q+=d*d}
+   x[FI[s+'_mean']]=mean;x[FI[s+'_std']]=Math.sqrt(q/(W-1));x[FI[s+'_min']]=mn;x[FI[s+'_max']]=mx});
+  const p=proba(x);let pred=0;p.forEach((v,i)=>{if(v>p[pred])pred=i});
+  let act=null;if(lab){const c={};for(let i=e-W+1;i<=e;i++)c[lab[i]]=(c[lab[i]]||0)+1;act=+Object.keys(c).sort((a,b)=>c[b]-c[a]||a-b)[0]}
+  out.push({e,pred,conf:p[pred],p,act})}
+ return{out,ms:(performance.now()-t0)/out.length,n,W}}
+function setWin(i){if(!LAST)return;cur=i;const w=LAST.out[i],pv=$('#pv'),h=$('#hud');
+ pv.dataset.s=w.pred;h.style.setProperty('--cc',COL[w.pred]);pv.style.setProperty('--cc',COL[w.pred]);h.classList.toggle('f',w.pred!==0);
+ $('#hs').textContent=w.pred?'Fault detected: '+nm(w.pred):'No fault detected';$('#hc').textContent=pc(w.conf)+' confidence';$('#hd').textContent=DESC[w.pred]||'';
+ w.p.forEach((v,k)=>{const t=$('#pt'+k);if(t){t.style.width=v*100+'%';$('#pn'+k).textContent=pc(v)}});
+ $('#sc').value=i;$('#hw').textContent='Window '+(i+1)+' of '+LAST.out.length;$('#ph').style.left=((i+.5)/LAST.out.length*100)+'%'}
+function stop(){clearInterval(timer);timer=null;$('#pv').dataset.p=0;$('#pp').textContent=LAST&&cur>=LAST.out.length-1?'Replay':'Play'}
+function play(){if(!LAST)return;if(cur>=LAST.out.length-1)setWin(0);clearInterval(timer);$('#pv').dataset.p=1;$('#pp').textContent='Pause';
+ timer=setInterval(()=>{if(cur>=LAST.out.length-1){stop();return}setWin(cur+1)},550/spd)}
+$('#pp').onclick=()=>timer?stop():play();
+$('#sp').onclick=()=>{spd=spd===1?2:spd===2?4:1;$('#sp').textContent=spd+'×';if(timer)play()};
+$('#sc').oninput=e=>{stop();setWin(+e.target.value)};
+function show(R){LAST=R;const{out,ms,n,W}=R,cnt={};out.forEach(w=>cnt[w.pred]=(cnt[w.pred]||0)+1);
+ const bad=out.filter(w=>w.pred!==0).length,top=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0],lb=out.filter(w=>w.act!==null);
+ const cards=[[out.length,'windows from '+n.toLocaleString()+' samples'],[bad+' ('+pc(bad/out.length)+')','windows flagged as faulty'],[nm(top),'most common prediction'],[ms.toFixed(3)+' ms','inference per window in this browser']];
+ if(lb.length)cards.push([pc(lb.filter(w=>w.act===w.pred).length/lb.length),'agreement with the label column']);
+ $('#cards').innerHTML=cards.map(c=>'<div class="card"><b>'+c[0]+'</b><span>'+c[1]+'</span></div>').join('');
+ $('#dist').innerHTML=Object.keys(cnt).sort((a,b)=>a-b).map(k=>'<div class="bar"><span><i class="sw" style="background:'+COL[k]+'"></i>'+nm(k)+'</span><div class="t"><i style="width:'+cnt[k]/out.length*100+'%;background:'+COL[k]+'"></i></div><span class="num">'+cnt[k]+' · '+pc(cnt[k]/out.length)+'</span></div>').join('');
+ const lab=lb.length;$('#tb').innerHTML='<tr><th>#</th><th>Samples</th><th>Prediction</th><th>Confidence</th>'+(lab?'<th>Label</th>':'')+'</tr>'+out.slice(0,300).map((w,i)=>'<tr><td class="num">'+(i+1)+'</td><td class="num">'+(w.e-W+1)+'–'+w.e+'</td><td><i class="sw" style="background:'+COL[w.pred]+'"></i>'+nm(w.pred)+'</td><td class="num">'+pc(w.conf)+'</td>'+(lab?'<td>'+nm(w.act)+'</td>':'')+'</tr>').join('');
+ $('#res').hidden=false;draw();const sc=$('#sc');sc.max=out.length-1;sc.disabled=false;$('#pp').disabled=false;
+ stop();setWin(0);if(!still)play();say('Classified '+out.length+' windows. Results are below the panel.')}
+function draw(){if(!LAST)return;const c=$('#cv'),d=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*d;c.height=h*d;const g=c.getContext('2d'),o=LAST.out;
+ o.forEach((v,i)=>{g.fillStyle=COL[v.pred];const x0=Math.floor(i/o.length*c.width),x1=Math.floor((i+1)/o.length*c.width);g.fillRect(x0,0,Math.max(1,x1-x0),c.height)})}
+const idx=ev=>{const r=$('#cv').getBoundingClientRect();return Math.max(0,Math.min(LAST.out.length-1,Math.floor((ev.clientX-r.left)/r.width*LAST.out.length)))};
+$('#cv').addEventListener('mousemove',ev=>{if(!LAST)return;const i=idx(ev),w=LAST.out[i];$('#tip').textContent='Window '+(i+1)+' (samples '+(w.e-LAST.W+1)+'–'+w.e+'): '+nm(w.pred)+', '+pc(w.conf)});
+$('#cv').addEventListener('click',ev=>{if(!LAST)return;stop();setWin(idx(ev));scrollTo({top:0,behavior:'smooth'})});
+addEventListener('resize',draw);
+function run(txt){try{say('Working…');show(analyze(parse(txt)))}catch(e){say(e.message,1)}}
+async function sample(quiet){try{run(await fetch('data/sample.csv').then(r=>r.text()))}catch(e){say('Sample file missing.',1)}}
+$('#sm').onclick=()=>sample();
+$('#f').onchange=e=>{const f=e.target.files[0];if(!f)return;if(!MODEL){say('Model is not loaded yet.',1);return}f.text().then(run)};
+const dz=$('#dz');['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('on')}));
+['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('on')}));
+dz.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f&&MODEL)f.text().then(run)});
+$('#dl').onclick=()=>{if(!LAST)return;const hd='window,start_sample,end_sample,prediction,confidence,'+Object.keys(META.labels).map(k=>'p_'+nm(k)).join(',');
+ const rows=LAST.out.map((w,i)=>[i+1,w.e-LAST.W+1,w.e,nm(w.pred),w.conf.toFixed(6),...w.p.map(v=>v.toFixed(6))].join(','));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([hd+'\n'+rows.join('\n')],{type:'text/csv'}));a.download='solar_ai_inspection.csv';a.click()};
+async function selfTest(){const b=$('#pb');try{
+ const[csv,t]=await Promise.all([fetch('data/sample.csv').then(r=>r.text()),fetch('data/selftest.json').then(r=>r.json())]);
+ const r=analyze(parse(csv)).out;let ok=0,md=0;r.forEach((w,i)=>{if(t.pred[i]===w.pred)ok++;w.p.forEach((v,k)=>md=Math.max(md,Math.abs(v-t.proba[i][k])))});
+ const good=ok===t.pred.length&&r.length===t.pred.length;b.hidden=false;b.className='badge '+(good?'ok':'bad');
+ b.textContent=good?'Matches the notebook model on '+ok+' test windows':'Mismatch: '+ok+'/'+t.pred.length+' windows agree with the notebook (max gap '+md.toExponential(1)+')'}catch(e){b.hidden=true}}
+function renderModel(){const m=META.metrics||{};$('#mc').innerHTML=[[pc(m.accuracy),'accuracy'],[m.macro_f1.toFixed(4),'macro F1'],[META.n_trees,'trees, '+META.feature_columns.length+' features'],[Object.keys(META.labels).length,'classes']].map(c=>'<div class="card"><b>'+c[0]+'</b><span>'+c[1]+'</span></div>').join('');
+ $('#cmp').innerHTML='<tr><th>Model</th><th>Accuracy</th><th>Macro F1</th></tr>'+META.comparison.map(r=>'<tr><td>'+r.model+'</td><td class="num">'+pc(r.accuracy)+'</td><td class="num">'+r.macro_f1.toFixed(4)+'</td></tr>').join('');
+ const mx=Math.max(...META.top_features.map(f=>f.importance));$('#fi').innerHTML=META.top_features.slice(0,12).map(f=>'<div class="bar" style="grid-template-columns:150px 1fr 60px"><span class="num">'+f.feature+'</span><div class="t"><i style="width:'+f.importance/mx*100+'%;background:#0F1E33"></i></div><span class="num">'+f.importance.toFixed(3)+'</span></div>').join('');
+ const ks=Object.keys(META.labels);$('#cm').innerHTML='<tr><th></th>'+ks.map(k=>'<th>'+nm(k)+'</th>').join('')+'</tr>'+META.confusion.map((r,i)=>{const s=r.reduce((a,b)=>a+b,0)||1;return'<tr><th>'+nm(ks[i])+'</th>'+r.map((v,j)=>'<td class="num" style="background:rgba('+(i===j?'31,157,122':'214,69,69')+','+Math.min(1,v/s*(i===j?.8:6))+')">'+v+'</td>').join('')+'</tr>'}).join('');
+ $('#model').hidden=false}
+load();
+</script></body></html>
