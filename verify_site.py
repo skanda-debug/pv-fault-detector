@@ -1,5 +1,5 @@
 """
-Solar AI - website verifier. Open this file in IDLE and press F5 (Run Module).
+Solar AI v2 - website verifier. Open this file in IDLE and press F5 (Run Module).
 Needs only the Python standard library. Keep it next to index.html and the data/ folder.
 
 What it does
@@ -40,7 +40,8 @@ def bad(msg): print("  FAIL ", msg); problems.append(msg)
 f32 = lambda v: struct.unpack("f", struct.pack("f", v))[0]
 
 print("1. Files")
-for name in ["index.html", "data/model.json", "data/meta.json", "data/sample.csv", "data/selftest.json"]:
+for name in ["index.html", "js/engine.js", "js/app.js", "js/charts.js", "js/report.js", "lib/jspdf.umd.min.js",
+             "data/model.json", "data/meta.json", "data/sample.csv", "data/selftest.json", "data/physics.json", "data/anomaly.json"]:
     p = os.path.join(HERE, *name.split("/"))
     ok(f"{name} ({os.path.getsize(p)/1024:.0f} KB)") if os.path.exists(p) else bad(f"{name} is missing")
 if problems:
@@ -49,9 +50,9 @@ if problems:
 model = json.load(open(os.path.join(D, "model.json")))
 meta = json.load(open(os.path.join(D, "meta.json")))
 test = json.load(open(os.path.join(D, "selftest.json")))
-html = open(os.path.join(HERE, "index.html"), encoding="utf-8").read()
-for ref in ["model", "meta", "sample.csv", "selftest.json"]:
-    ok(f"index.html loads data/{ref}") if ("data/" in html and ref in html) else bad(f"index.html does not reference {ref}")
+html = open(os.path.join(HERE, "index.html"), encoding="utf-8").read() + open(os.path.join(HERE, "js", "app.js"), encoding="utf-8").read()
+for ref in ["model.json", "meta.json", "sample.csv", "selftest.json", "physics.json", "anomaly.json"]:
+    ok(f"website loads data/{ref}") if ("data/" in html and ref in html) else bad(f"website does not reference {ref}")
 ok(f"model: {len(model['T'])} trees, {model['n']} classes, {len(meta['feature_columns'])} features")
 
 print("\n2. Pure-Python re-run of the website's algorithm on data/sample.csv")
@@ -99,6 +100,20 @@ gap = max(abs(a - b) for pa, pb in zip(probs, test["proba"]) for a, b in zip(pa,
 names = meta["labels"]
 print("     classes in sample:", {names[str(k)]: preds.count(k) for k in sorted(set(preds))})
 
+print("\n2b. Isolation Forest check (data/anomaly.json)")
+an = json.load(open(os.path.join(D, "anomaly.json")))
+def cpath(n): return 0 if n <= 1 else 1 if n == 2 else 2 * (math.log(n - 1) + 0.5772156649015329) - 2 * (n - 1) / n
+def ascore(f):
+    tot = 0
+    for t in an["trees"]:
+        k = d = 0
+        while t["l"][k] >= 0:
+            k = t["l"][k] if f32(f[t["f"][k]]) <= t["t"][k] else t["r"][k]; d += 1
+        tot += d + cpath(t["n"][k])
+    return 2 ** (-(tot / len(an["trees"])) / cpath(an["psi"]))
+agap = max(abs(ascore(x) - s) for x, s in zip(an["selftest"]["x"], an["selftest"]["score"]))
+(ok if agap < 1e-9 else bad)(f"anomaly scores match scikit-learn (gap {agap:.1e}), {len(an['trees'])} trees")
+
 print("\n3. Local web server")
 os.chdir(HERE)
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -106,7 +121,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 srv = socketserver.TCPServer(("127.0.0.1", 0), Quiet); port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 base = f"http://127.0.0.1:{port}/"
-for path in ["", "data/model.json", "data/meta.json", "data/sample.csv", "data/selftest.json"]:
+for path in ["", "js/engine.js", "data/model.json", "data/meta.json", "data/sample.csv", "data/selftest.json", "data/physics.json", "data/anomaly.json"]:
     try:
         r = urllib.request.urlopen(base + path, timeout=10)
         ok(f"GET /{path} -> {r.status} ({len(r.read())/1024:.0f} KB)")
@@ -115,7 +130,7 @@ for path in ["", "data/model.json", "data/meta.json", "data/sample.csv", "data/s
 
 print("\n" + ("ALL CHECKS PASSED" if not problems else f"{len(problems)} CHECK(S) FAILED"))
 if not problems:
-    print(f"Opening {base} - look for the green 'Matches the notebook model' badge, then click 'Try the sample data'.")
+    print(f"Opening {base} - look for the green 'Matches the notebook model' badge, then click 'Use the sample data'.")
     webbrowser.open(base)
     try: input("Press Enter here to stop the server... ")
     except EOFError: pass
